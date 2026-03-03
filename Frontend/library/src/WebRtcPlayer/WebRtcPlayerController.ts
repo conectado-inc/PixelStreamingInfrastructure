@@ -58,6 +58,7 @@ import { IInputController } from '../Inputs/IInputController';
 import { GamepadController } from '../Inputs/GamepadController';
 import { LatencyInfo } from '../PeerConnectionController/LatencyCalculator';
 import { BrowserUtils } from '../Util/BrowserUtils';
+import { createConectadoverseClient, CreateConectadoverseClientResponse, ConectadoverseClientPayload, checkConectadoverseClientStatus, CheckConectadoverseClientStatusResponse } from './ConectadoverseCilentLambda';
 
 /**
  * Entry point for the WebRTC Player
@@ -1192,10 +1193,16 @@ export class WebRtcPlayerController {
         this.protocol.sendMessage(MessageHelpers.createMessage(Messages.pong, { time: pingMessage.time }));
     }
 
+    // Helper to sleep
+    delay(ms: number) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+
     /**
      * Handles when the signalling server gives us the list of streamer ids.
      */
-    handleStreamerListMessage(messageStreamerList: Messages.streamerList) {
+    async handleStreamerListMessage(messageStreamerList: Messages.streamerList) {
         Logger.Info(`Got streamer list ${messageStreamerList.ids}`);
 
         let wantedStreamerId: string = '';
@@ -1233,21 +1240,113 @@ export class WebRtcPlayerController {
         if (wantedStreamerId && messageStreamerList.ids.includes(wantedStreamerId)) {
             // if the wanted stream is in the list. we pick that
             autoSelectedStreamerId = wantedStreamerId;
-        } else if ((!wantedStreamerId || !waitForStreamer) && messageStreamerList.ids.length == 1) {
-            // otherwise, if we're not waiting for the wanted streamer and there's only one streamer, connect to it
-            autoSelectedStreamerId = messageStreamerList.ids[0];
+        } 
+
+        // if there's no streamer, autoSelectedStreamerID is blank. It should always be wantedStreamerId or nothing to trigger a retry. Don't let it choose something else
+
+        // else if ((!wantedStreamerId || !waitForStreamer) && messageStreamerList.ids.length == 1) {
+        //     // otherwise, if we're not waiting for the wanted streamer and there's only one streamer, connect to it
+        //     autoSelectedStreamerId = messageStreamerList.ids[0];
+        // }
+
+
+        // attempt to provision the instance
+        // If it's aready provisioning it will do nothing
+        // TODO: probs some error handling here
+        const provisionURL = "https://api.streams.conectado.com/create-conectadoverse-client"
+        const loginCookie = wantedStreamerId
+        const body = JSON.stringify({
+                streamID: loginCookie
+            })
+        Logger.Debug(`Body: ${body}`)
+        const provisionResponse = await fetch(provisionURL, {
+            method: "POST",
+            headers: {
+            "Content-Type": "application/json"
+            },
+            body,
+        });
+
+        if (!provisionResponse.ok) {
+            const text = await provisionResponse.text();
+            throw new Error("Provisioning failed: " + text);
         }
 
+        const provisionResult = await provisionResponse.json();
+        Logger.Debug(`Provisioning response: ${provisionResult}`);
+        
+        // const createConectadoverseClientPayload: ConectadoverseClientPayload = {
+        //     streamID: wantedStreamerId
+        // }
+        // const response = await createConectadoverseClient(createConectadoverseClientPayload)
+        // if (response == null) {
+        //     throw Error("failed to call create conectadoverse client")
+        // }
+        // Logger.Debug(`Provisioning response: ${response.body}`);
+
+
         // if we found a streamer id to auto select, select it
+        //
+        // In this case, if the wantedStreamerID is provisioned and connected, continue. Else, retry
         if (autoSelectedStreamerId) {
             this.reconnectAttempt = 0;
             this.isReconnecting = false;
             this.config.setOptionSettingValue(OptionParameters.StreamerId, autoSelectedStreamerId);
+            const statusUrl = "https://api.streams.conectado.com/check-conectadoverse-client-status"
+            // verify by updating status on database and error otherwise
+            const statusResponse = await fetch(statusUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    streamID: loginCookie
+                })
+            });
+
+            if (!statusResponse.ok) {
+                const text = await statusResponse.text();
+                throw new Error("Status check failed: " + text);
+            }
+
+            const body = await statusResponse.json();
+
+            // // Lambda wraps body string JSON — parse if needed
+            // // If API Gateway proxy integration returns body as string:
+            // let body = statusResult.body;
+            // if (typeof body === "string") {
+            //     try {
+            //         body = JSON.parse(body);
+            //     } catch (_) {}
+            // }
+
+            // Logger.Debug(`StatusResult: ${statusResult}`)
+            Logger.Debug(`Status: ${body.status}`)
+
+            const status = body.status;
+
+            if (status !== "ACTIVE") {
+                throw new Error("Stream is supposed to be active");
+            }
+
+            const createConectadoverseClientPayload: ConectadoverseClientPayload = {
+                streamID: wantedStreamerId
+            }
+            const response = await checkConectadoverseClientStatus(createConectadoverseClientPayload)
+            if (response == null) {
+                throw Error("failed to call check conectadoverse client status")
+            }
+            if (response.body.status !== "ACTIVE") {
+                throw Error("conectadoverse client is not active after creation")
+            }
+            Logger.Debug(`Provisioning response: ${response.body}`);
+
         } else {
             // no auto selected streamer.
             // if we're waiting for a streamer then try reconnecting
             if (waitForStreamer) {
                 if (this.reconnectAttempt < reconnectLimit) {
+                    Logger.Debug(`Connecting to ${wantedStreamerId}. Attempt ${this.reconnectAttempt}`)
                     // still reconnects available
                     this.reconnectAttempt++;
                     this.isReconnecting = true;

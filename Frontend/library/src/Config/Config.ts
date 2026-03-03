@@ -623,7 +623,7 @@ export class Config {
                 settings &&
                 Object.prototype.hasOwnProperty.call(settings, NumericParameters.MaxReconnectAttempts)
                     ? settings[NumericParameters.MaxReconnectAttempts]
-                    : 3 /*value*/,
+                    : 100 /*value, old was 3*/,
                 useUrlParams
             )
         );
@@ -774,7 +774,7 @@ export class Config {
                 settings &&
                 Object.prototype.hasOwnProperty.call(settings, NumericParameters.StreamerAutoJoinInterval)
                     ? settings[NumericParameters.StreamerAutoJoinInterval]
-                    : 3000 /*value*/,
+                    : 5000 /*value*/,
                 useUrlParams
             )
         );

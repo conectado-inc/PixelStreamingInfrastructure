@@ -309,7 +309,9 @@ export class PixelStreamingApplicationStyle {
             fontSize: '1.8em',
             width: '100%',
             height: '100%',
-            backgroundColor: 'var(--color1)',
+            background: 'linear-gradient(0deg, rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),url("https://conectadoverse.com/static/media/Background.dce52df9872d14932576.jpg")',
+            '-webkitTextStroke': '3px #000', /* For Webkit/Blink browsers */
+            paintOrder: 'stroke fill',
             alignItems: 'center',
             justifyContent: 'center',
             textTransform: 'uppercase'

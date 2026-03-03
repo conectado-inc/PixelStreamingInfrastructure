@@ -589,7 +589,8 @@ export class Application {
      * Set up functionality to happen when receiving a webRTC answer
      */
     onWebRtcSdp() {
-        this.showTextOverlay('WebRTC Connection Negotiated');
+        // this.showTextOverlay('WebRTC Connection Negotiated');
+        this.showTextOverlay('Connecting to the Conectadoverse: 33%');
     }
 
     /**
@@ -640,7 +641,8 @@ export class Application {
      * Handles when Web Rtc has connected
      */
     onWebRtcConnected() {
-        this.showTextOverlay('WebRTC connected, waiting for video');
+        // this.showTextOverlay('WebRTC connected, waiting for video');
+        this.showTextOverlay('Connecting to the Conectadoverse: 66%');
     }
 
     /**
@@ -728,7 +730,9 @@ export class Application {
         if (!autoSelectedStreamerId) {
             if (waitForStreamer && wantedStreamerId) {
                 if (isReconnecting) {
-                    message = `Waiting for ${wantedStreamerId} to become available.`;
+                    message = `Connecting to the Conectadoverse: 0%`
+                    // message = `Waiting for ${wantedStreamerId} to become available.`;
+                    Logger.Debug(`Waiting for ${wantedStreamerId} to become available.`)
                     allowRestart = false;
                 } else {
                     message = `Gave up waiting for ${wantedStreamerId} to become available. Click to try again`;
@@ -739,7 +743,8 @@ export class Application {
                 }
             } else if (messageStreamingList.ids.length == 0) {
                 if (isReconnecting) {
-                    message = `Waiting for a streamer to become available.`;
+                    message = `Connecting to the Conectadoverse: 0%`
+                    // message = `Waiting for a streamer to become available.`;
                     allowRestart = false;
                 } else {
                     message = `No streamers available. Click to try again.`;
